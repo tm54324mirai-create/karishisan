@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>【仮試算】国保料減免 判定シミュレーター</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Sans-Serif; line-height: 1.6; max-width: 650px; margin: 20px auto; padding: 15px; color: #333; background-color: #f0f3f6; }
+        .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; }
+        h1 { font-size: 1.4rem; color: #1a4a75; border-left: 6px solid #1a4a75; padding-left: 12px; margin-top: 0; margin-bottom: 20px; }
+        .instruction { background: #fff3cd; border: 1px solid #ffeeba; color: #856404; padding: 15px; margin-bottom: 25px; font-size: 0.9rem; border-radius: 6px; font-weight: bold; }
+        .form-group { margin-bottom: 22px; }
+        label { display: block; font-weight: bold; margin-bottom: 8px; font-size: 1rem; color: #2d3748; }
+        .help-text { font-size: 0.85rem; color: #4a5568; font-weight: normal; margin-top: 5px; background: #f7fafc; padding: 6px 10px; border-radius: 4px; border-left: 3px solid #cbd5e0; }
+        
+        input[type="number"], select { width: 100%; padding: 12px; box-sizing: border-box; border: 2px solid #cbd5e0; border-radius: 6px; font-size: 1rem; background-color: #fff; }
+        input[type="number"]:focus, select:focus { border-color: #1a4a75; outline: none; }
+        
+        .btn-submit { width: 100%; padding: 16px; background: #1a4a75; color: white; border: none; border-radius: 6px; font-size: 1.15rem; cursor: pointer; font-weight: bold; margin-top: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn-submit:hover { background: #123453; }
+        
+        .result { display: none; margin-top: 15px; }
+        .status-box { padding: 18px; border-radius: 8px; font-weight: bold; font-size: 1.15rem; margin-bottom: 20px; text-align: center; }
+        .eligible { background: #e6fffa; color: #006d5b; border: 2px solid #b2f5ea; }
+        .not-eligible { background: #fed7d7; color: #742a2a; border: 2px solid #feb2b2; }
+        
+        /* 同意書エリア */
+        .consent-zone { background: #fff5f5; border: 2px solid #e53e3e; padding: 20px; border-radius: 8px; margin-top: 15px; }
+        .consent-title { color: #c53030; font-weight: bold; font-size: 1.1rem; margin-top: 0; margin-bottom: 10px; text-align: center; }
+        .consent-item { display: flex; align-items: flex-start; margin-bottom: 12px; background: white; padding: 10px; border: 1px solid #feb2b2; border-radius: 4px; }
+        .consent-item input[type="checkbox"] { width: 22px; height: 22px; margin-right: 12px; margin-top: 2px; cursor: pointer; }
+        .consent-item label { font-weight: normal; font-size: 0.95rem; margin-bottom: 0; cursor: pointer; color: #2d3748; }
+        
+        /* 引継ぎエリア */
+        .next-step-area { display: none; margin-top: 25px; }
+        .screenshot-area { background: #ffffff; border: 3px solid #2d3748; padding: 20px; border-radius: 8px; color: #000000; }
+        .screenshot-header { background: #2d3748; color: #fff; text-align: center; padding: 8px; font-size: 1rem; font-weight: bold; margin-bottom: 15px; border-radius: 4px; }
+        .summary-table { width: 100%; border-collapse: collapse; }
+        .summary-table th, .summary-table td { border: 1px solid #718096; padding: 12px; text-align: left; font-size: 0.95rem; }
+        .summary-table th { background-color: #edf2f7; width: 35%; font-weight: bold; }
+        .summary-table td { font-weight: bold; }
+        
+        .screenshot-notice { background: #e53e3e; color: white; padding: 14px; border-radius: 6px; font-weight: bold; text-align: center; margin-top: 20px; font-size: 1rem; }
+        
+        /* 安全消去ボタン */
+        .btn-reset-danger { width: 100%; padding: 16px; background: #dc3545; color: white; border: none; border-radius: 6px; font-size: 1.1rem; cursor: pointer; margin-top: 30px; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn-reset-danger:hover { background: #bd2130; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div id="input-screen">
+        <h1>国保料 減免簡易チェック</h1>
+        <div class="instruction">
+            📝 窓口でお呼びするまでの間（またはお電話口）でご入力ください。<br>
+            ※個人情報（氏名・住所・生年月日など）の入力は一切不要です。データはどこにも送信・保存されず、画面を閉じるとすべて自動消去されます。
+        </div>
+
+        <div class="form-group">
+            <label for="reason">① 所得が減少した「主な理由」</label>
+            <select id="reason">
+                <option value="">-- 選択してください --</option>
+                <option value="ok_job">退職（定年除く）・休職・病気・怪我</option>
+                <option value="ok_business">商売・農業・不動産などの売上激減・廃業</option>
+                <option value="ng_teinen">定年退職</option>
+                <option value="ng_other">特に突発的な事情はない・その他</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="member-count">② 世帯の中の「国保加入者」の人数</label>
+            <input type="number" id="member-count" pattern="[0-9]*" inputmode="numeric" min="1" placeholder="例: 3">
+        </div>
+
+        <div class="form-group">
+            <label for="pre-income">③ 令和7年中（前年）の世帯総所得金額</label>
+            <input type="number" id="pre-income" pattern="[0-9]*" inputmode="numeric" placeholder="例: 3500000">
+        </div>
+
+        <div class="form-group">
+            <label for="cur-income">④ 令和8年中（今年）の見込み総所得金額</label>
+            <input type="number" id="cur-income" pattern="[0-9]*" inputmode="numeric" placeholder="例: 2000000">
+        </div>
+
+        <div class="form-group">
+            <label for="savings">⑤ 世帯全員の現在の「資産（預貯金・生命保険の返戻金など）」の合計額
+                <div class="help-text">※銀行の預貯金だけでなく、現在解約した場合に受け取れる<strong>生命保険や個人年金の「解約返戻金（見込額）」も含めた総額</strong>を入力してください。高額な資産がある場合は対象外となります。</div>
+            </label>
+            <input type="number" id="savings" pattern="[0-9]*" inputmode="numeric" placeholder="例: 800000">
+        </div>
+
+        <div class="form-group">
+            <label for="hellowork">⑥ ハローワークで「会社都合・倒産・解雇・病気」などによる退職（特定受給資格者等）の認定を受けていますか？
+                <div class="help-text">※雇用保険の受給資格者証に記載される理由コードが特定の番号の方のみが対象です。<strong>定年退職や自己都合退職の方は、ハローワークで失業保険の手続き中であってもこの特例の対象外</strong>となります。</div>
+            </label>
+            <select id="hellowork">
+                <option value="no">していない（定年・自己都合退職・該当しない）</option>
+                <option value="yes">している（会社都合や解雇など特定の理由）</option>
+            </select>
+        </div>
+
+        <button class="btn-submit" onclick="runCheck()">入力を完了して判定する</button>
+    </div>
+
+    <div id="result-screen" class="result">
+        <h1>判定結果</h1>
+        
+        <div id="status-message" class="status-box"></div>
+        <div id="explanation-text" style="font-size: 0.95rem; line-height: 1.6;"></div>
+
+        <div id="consent-area" class="consent-zone" style="display: none;">
+            <div class="consent-title">⚠️ 本申請に進むための重要確認事項</div>
+            <p style="font-size: 0.85rem; color: #c53030; margin-top: 0; font-weight: bold; text-align: center;">
+                ※以下の条件に【すべて】同意・チェックを入れないと、必要書類の確認や窓口への引継ぎ画面に進めません。
+            </p>
+            
+            <div class="consent-item">
+                <input type="checkbox" id="chk1" onchange="checkConsent()">
+                <label for="chk1"><strong>生活困窮の聞き取り調査への同意：</strong><br>本申請の際、窓口にて「生活や納付がどのように困難なのか」について、職員による詳細な状況聞き取り（徴収調査）が行われることに同意します。</label>
+            </div>
+            
+            <div class="consent-item">
+                <input type="checkbox" id="chk2" onchange="checkConsent()">
+                <label for="chk2"><strong>世帯全員の財産・保険調査への同意：</strong><br>この減免は高額な資産がない方が対象です。本申請時に【世帯全員のすべての通帳】の提示が必要であること、および<strong>生命保険等の加入状況や解約返戻金</strong>を含め、市が金融機関や保険会社等へ行う<strong>「資産・財産調査」に承諾する署名</strong>が必要であることに同意します。</label>
+            </div>
+
+            <div class="consent-item">
+                <input type="checkbox" id="chk3" onchange="checkConsent()">
+                <label for="chk3"><strong>虚偽申請時のペナルティへの理解：</strong><br>万が一、虚偽の申告や資産・通帳・保険の隠匿が発覚した場合、減免が取り消され、遡って保険料が追徴されることを理解しました。</label>
+            </div>
+        </div>
+
+        <div id="next-step-section" class="next-step-area">
+            <div id="eligible-guidance" style="font-size: 0.95rem; margin-bottom: 20px; line-height: 1.6; background: #e6fffa; padding: 15px; border-radius: 6px; border: 1px solid #b2f5ea;"></div>
+            
+            <div class="screenshot-area">
+                <div class="screenshot-header">🏢 窓口引継ぎ用データ</div>
+                <table class="summary-table">
+                    <tr><th>減少の理由</th><td><span id="sm-reason"></span></td></tr>
+                    <tr><th>国保加入人数</th><td><span id="sm-count"></span> 人</td></tr>
+                    <tr><th>前年の総所得</th><td><span id="sm-pre"></span> 円</td></tr>
+                    <tr><th>今年の見込所得</th><td><span id="sm-cur"></span> 円（減少: <span id="sm-rate"></span>%）</td></tr>
+                    <tr><th>現在の預貯金・生命保険等</th><td><span id="sm-savings"></span> 円</td></tr>
+                    <tr><th>雇用保険特例の有無</th><td><span id="sm-hw"></span></td></tr>
+                </table>
+            </div>
+
+            <div class="screenshot-notice">
+                📸 【スマホの方】この画面のスクリーンショットを撮って窓口でご提示ください。<br>
+                🖨️ 【パソコンの方】この画面を印刷するか、開いたまま職員にお見せください。
+            </div>
+        </div>
+
+        <button class="btn-reset-danger" onclick="window.location.reload();">
+            🗑️ 職員に見せて確認が終わったら必ずここを押す（数字を完全に消去する）
+        </button>
+        <p style="font-size: 0.8rem; color: #e53e3e; text-align: center; font-weight: bold; margin-top: 5px;">
+            ※このボタンを押すと、入力した所得や資産額のデータはブラウザから完全に消滅します。待合室への置き忘れによる盗み見を防ぐため、必ず消去してください。
+        </p>
+    </div>
+</div>
+
+<script>
+    function runCheck() {
+        const reason = document.getElementById('reason').value;
+        const count = parseInt(document.getElementById('member-count').value);
+        const pre = parseFloat(document.getElementById('pre-income').value);
+        const cur = parseFloat(document.getElementById('cur-income').value);
+        const savings = parseFloat(document.getElementById('savings').value);
+        const hw = document.getElementById('hellowork').value;
+
+        if (!reason || isNaN(count) || isNaN(pre) || isNaN(cur) || isNaN(savings)) {
+            alert('まだ入力されていない項目があります。すべての項目をご入力ください。');
+            return;
+        }
+
+        let limitIncome = 0;
+        if (count >= 1 && count <= 3) { limitIncome = 4000000; } 
+        else if (count >= 4) { limitIncome = 4500000 + (700000 * (count - 4)); }
+
+        const decreaseRate = ((pre - cur) / pre) * 100;
+
+        document.getElementById('input-screen').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'block';
+
+        const statusBox = document.getElementById('status-message');
+        const expText = document.getElementById('explanation-text');
+        const consentArea = document.getElementById('consent-area');
+        const nextStep = document.getElementById('next-step-section');
+        const eligibleGuidance = document.getElementById('eligible-guidance');
+
+        const isSavingsOk = (savings <= 1000000);
+
+        // データ埋め込み（表用）
+        document.getElementById('sm-reason').innerText = document.getElementById('reason').selectedOptions[0].text;
+        document.getElementById('sm-count').innerText = count;
+        document.getElementById('sm-pre').innerText = pre.toLocaleString();
+        document.getElementById('sm-cur').innerText = cur.toLocaleString();
+        document.getElementById('sm-rate').innerText = isNaN(decreaseRate) ? "0" : decreaseRate.toFixed(1);
+        document.getElementById('sm-savings').innerText = savings.toLocaleString();
+        document.getElementById('sm-hw').innerText = document.getElementById('hellowork').selectedOptions[0].text;
+
+        // 🌟 判定ロジック
+
+        // 1. 定年退職は「ハローワークでyesにされていても」絶対に弾く最優先防衛線
+        if (reason === 'ng_teinen') {
+            statusBox.className = "status-box not-eligible";
+            statusBox.innerText = "⚠️ 今回の基準には該当しない可能性が高いです";
+            expText.innerHTML = "<strong>【理由】</strong><br>・定年退職にともなう所得減少は、突発的な困窮事情とはみなされないため、国保料の所得激減減免および雇用保険特例軽減のいずれも<strong>対象外</strong>となります。<br><br>※これは簡易判定です。個別の特別な事情がある場合は、お手数ですが番号が呼ばれましたらそのまま職員にご相談ください。";
+            consentArea.style.display = "none";
+            nextStep.style.display = "none";
+        }
+        // 2. ハローワークの雇用保険特例ルート（会社都合・病気等での退職かつ定年以外）
+        else if (hw === 'yes') {
+            statusBox.className = "status-box eligible";
+            statusBox.innerText = "💡 法定軽減（会社都合退職等）の可能性があります";
+            eligibleGuidance.innerHTML = "ハローワーク等で特定の理由による退職（特定受給資格者など）と認められる場合、法律に基づく強力な国保料軽減（前年給与所得を30/100に一律減算する制度）を受けられる可能性が高いです。<br><br><strong>【窓口で必要なもの】</strong><br>・ハローワーク発行の<strong>『雇用保険受給資格者証』</strong>または<strong>『雇用保険受給資格通知』</strong>（※必須。これがないと一切受付ができません）<br>・本人確認書類";
+            consentArea.style.display = "none";
+            nextStep.style.display = "block"; // 資産調査がいらない制度のため一発で引継ぎ表を表示
+        } 
+        // 3. 通常の市の減免判定ルート（売上激減や、自己都合での休職・病気等による退職）
+        else {
+            const isReasonOk = (reason === 'ok_job' || reason === 'ok_business');
+            const isIncomeOk = (pre <= limitIncome);
+            const isDecreaseOk = (decreaseRate >= 30);
+
+            if (isReasonOk && isIncomeOk && isDecreaseOk && isSavingsOk) {
+                statusBox.className = "status-box eligible";
+                statusBox.innerText = "💡 数値上は減免の対象となる可能性があります";
+                expText.innerHTML = "ご入力いただいた数値は、市の減免基準を満たしている可能性があります。<br>ただし、実際の申請にあたっては<strong>非常に厳格な審査と同意（資産等）</strong>が必要となります。以下の確認事項をすべてお読みいただき、承諾される場合はチェックを入れてください。";
+                
+                eligibleGuidance.innerHTML = "<strong>確認・同意ありがとうございます。</strong><br>ご事情に合わせて以下の書類をすべてお持ちの上、国保窓口までお越しください。<br><br><strong>【窓口で必要なもの】</strong><br>・令和7年分の確定申告書等の控え<br>・今年の収入状況がわかる書類（給与明細、売上台帳など）<br>・<strong>世帯全員の通帳すべて</strong>（表紙および直近の記帳ページ）<br>・生命保険や個人年金等の解約返戻金がわかる書類（お持ちの方）<br>・本人確認書類";
+                
+                consentArea.style.display = "block";
+                nextStep.style.display = "none"; // 同意にチェックするまで引継ぎ表は隠す
+            } else {
+                statusBox.className = "status-box not-eligible";
+                statusBox.innerText = "⚠️ 今回の基準には該当しない可能性が高いです";
+                let detailReason = "<strong>【理由】</strong><br>";
+                if (!isReasonOk) detailReason += "・定年退職や、突発的な事情を伴わない所得減少は減免の対象外となるためです。<br>";
+                else if (!isIncomeOk) detailReason += `・前年の総所得が、加入人数に応じた上限額（${limitIncome.toLocaleString()}円）を超えているためです。<br>`;
+                else if (!isDecreaseOk) detailReason += "・今年の所得減少の割合が、前年比で3割（30%）に達していないためです。<br>";
+                else if (!isSavingsOk) detailReason += "・預貯金や生命保険返戻金等の合計額が、資産要件（100万円以下）を超えているためです。<br>";
+                expText.innerHTML = detailReason + "<br>※これは簡易判定です。個別の特別な事情がある場合は、番号が呼ばれましたらそのまま職員にご相談ください。";
+                
+                consentArea.style.display = "none";
+                nextStep.style.display = "none";
+            }
+        }
+        window.scrollTo(0, 0);
+    }
+
+    function checkConsent() {
+        const c1 = document.getElementById('chk1').checked;
+        const c2 = document.getElementById('chk2').checked;
+        const c3 = document.getElementById('chk3').checked;
+        const nextStep = document.getElementById('next-step-section');
+
+        if (c1 && c2 && c3) {
+            nextStep.style.display = "block";
+            nextStep.scrollIntoView({ behavior: 'smooth' });
+        } else {
+            nextStep.style.display = "none";
+        }
+    }
+</script>
+</body>
+</html>
